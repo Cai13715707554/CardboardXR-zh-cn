@@ -32,6 +32,7 @@ namespace CardboardXR.Stereo
         float m_MenuCloseTime;
         M3Button m_View;
         M3Button m_Language;
+        M3Button m_Mirror;
         bool m_ShownMono;
         GameObject m_ScanPanel;
         RawImage m_Preview;
@@ -119,6 +120,28 @@ namespace CardboardXR.Stereo
         {
             M3Fade.SetShown(m_Menu, !M3Fade.IsShown(m_Menu));
             m_MenuCloseTime = Time.unscaledTime + k_MenuSeconds;
+        }
+
+        // 屏幕镜像开关：录屏面板显示时按钮写着"停止镜像"。
+        void ToggleMirror()
+        {
+            if (ScreenMirrorView.IsShowing)
+            {
+                ScreenMirrorView.Hide();
+            }
+            else
+            {
+                M3Fade.Hide(m_Menu);
+                var head = Camera.main != null ? Camera.main.transform : transform;
+                ScreenMirrorView.Show(head);
+            }
+            UpdateMirrorLabel();
+        }
+
+        void UpdateMirrorLabel()
+        {
+            if (m_Mirror != null)
+                m_Mirror.Text = Loc.T(ScreenMirrorView.IsShowing ? "Stop mirror" : "Mirror screen");
         }
 
         // 中英切换：界面文案由 Loc 统一替换，这里只负责翻语言、换标签。
@@ -254,19 +277,23 @@ namespace CardboardXR.Stereo
             // world-space panel can't be reached.
             var corner = Frame("Corner", root, new Vector2(1f, 1f), new Vector2(-12f, -12f), new Vector2(40f, 40f));
             m_SettingsButton = M3.IconButton("Settings", corner, "settings", M3Button.Variant.Tonal, Vector2.zero, ToggleMenu, 40f).gameObject;
-            var menuFrame = Frame("Menu Frame", root, new Vector2(1f, 1f), new Vector2(-12f, -60f), new Vector2(200f, 248f));
-            var menu = M3.Surface("Menu", menuFrame, Vector2.zero, new Vector2(200f, 248f), M3Theme.SurfaceContainer, M3Theme.k_ShapeSmall);
-            M3.Button("Set viewer", menu.rectTransform, "Set viewer", M3Button.Variant.Text, new Vector2(0f, 90f), ChooseSetViewer,
+            var menuFrame = Frame("Menu Frame", root, new Vector2(1f, 1f), new Vector2(-12f, -60f), new Vector2(200f, 308f));
+            var menu = M3.Surface("Menu", menuFrame, Vector2.zero, new Vector2(200f, 308f), M3Theme.SurfaceContainer, M3Theme.k_ShapeSmall);
+            M3.Button("Set viewer", menu.rectTransform, "Set viewer", M3Button.Variant.Text, new Vector2(0f, 120f), ChooseSetViewer,
                 "qr_code_scanner", 184f);
-            m_View = M3.Button("View", menu.rectTransform, "Phone view", M3Button.Variant.Text, new Vector2(0f, 30f), ToggleView,
+            m_View = M3.Button("View", menu.rectTransform, "Phone view", M3Button.Variant.Text, new Vector2(0f, 60f), ToggleView,
                 "smartphone", 184f);
             // The settings panel is summoned by looking at a palm and pinching; this is for when there's
             // no hand to do it with.
-            M3.Button("Open settings", menu.rectTransform, "Open settings", M3Button.Variant.Text, new Vector2(0f, -30f),
+            M3.Button("Open settings", menu.rectTransform, "Open settings", M3Button.Variant.Text, new Vector2(0f, 0f),
                 ChooseOpenSettings, "settings", 184f);
             // 中英切换：菜单最后一项，标签写着点下去会变成哪种语言。
-            m_Language = M3.Button("Language", menu.rectTransform, "Language", M3Button.Variant.Text, new Vector2(0f, -90f),
+            m_Language = M3.Button("Language", menu.rectTransform, "Language", M3Button.Variant.Text, new Vector2(0f, -60f),
                 ToggleLanguage, "translate", 184f);
+            // 屏幕镜像（实验）：把手机画面投到 VR 里的一块立体面板上，见 ScreenMirrorView。
+            m_Mirror = M3.Button("Mirror", menu.rectTransform, "Mirror screen", M3Button.Variant.Text, new Vector2(0f, -120f),
+                ToggleMirror, "cast", 184f);
+            UpdateMirrorLabel();
             UpdateLanguageLabel();
             m_Menu = menuFrame.gameObject;
             m_Menu.AddComponent<M3Fade>();

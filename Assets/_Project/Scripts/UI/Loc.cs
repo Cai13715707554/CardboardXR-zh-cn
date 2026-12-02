@@ -127,6 +127,9 @@ namespace CardboardXR.UI
             { "(hand turned sideways)", "（手掌侧对相机）" },
             // 视频
             { "Couldn't play: {message}", "无法播放：{message}" },
+            // 屏幕镜像（实验分支）
+            { "Mirror screen", "屏幕镜像" },
+            { "Stop mirror", "停止镜像" },
             // 通用
             { "Close", "关闭" },
             { "Back", "返回" },
