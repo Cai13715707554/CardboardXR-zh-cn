@@ -116,6 +116,25 @@ namespace CardboardXR.UI
             return text;
         }
 
+        // 中英文两种写法都量一遍，按较宽的那种算，切换语言后按钮不会把标签截断。
+        static float WidestLabelWidth(TMP_FontAsset font, string label, float size)
+        {
+            var widest = PreferredWidth(font, label, size);
+            var chinese = Loc.ChineseOf(label);
+            if (chinese != label)
+                widest = Mathf.Max(widest, CjkWidth(chinese, size));
+            return widest;
+        }
+
+        // 中文字形一em宽，英文字母按半个em估，够排版用。
+        static float CjkWidth(string text, float size)
+        {
+            var width = 0f;
+            foreach (var c in text)
+                width += c >= 0x2e80 ? size : size * 0.55f;
+            return width;
+        }
+
         // How wide a button is for its label and icon, in dp.
         public static float ButtonWidth(string label, string icon)
         {
@@ -124,7 +143,7 @@ namespace CardboardXR.UI
             if (assets != null && assets.Medium != null)
             {
                 var (size, _) = M3Theme.Style(M3Theme.Type.LabelLarge);
-                labelWidth = PreferredWidth(assets.Medium, label, size);
+                labelWidth = WidestLabelWidth(assets.Medium, label, size);
             }
             return Mathf.Ceil(k_ButtonPadding * 2f + labelWidth + (string.IsNullOrEmpty(icon) ? 0f : k_IconSize + k_IconGap));
         }

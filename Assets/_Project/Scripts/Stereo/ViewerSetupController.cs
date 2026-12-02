@@ -31,6 +31,7 @@ namespace CardboardXR.Stereo
         GameObject m_Menu;
         float m_MenuCloseTime;
         M3Button m_View;
+        M3Button m_Language;
         bool m_ShownMono;
         GameObject m_ScanPanel;
         RawImage m_Preview;
@@ -120,6 +121,23 @@ namespace CardboardXR.Stereo
             m_MenuCloseTime = Time.unscaledTime + k_MenuSeconds;
         }
 
+        // 中英切换：界面文案由 Loc 统一替换，这里只负责翻语言、换标签。
+        void ToggleLanguage()
+        {
+            Loc.Toggle();
+            UpdateLanguageLabel();
+            UpdateViewLabel();
+            Loc.Apply();
+            m_MenuCloseTime = Time.unscaledTime + k_MenuSeconds;
+        }
+
+        // 标签写的是点下去会切到的语言：英文界面显示"中文"，中文界面显示"English"。
+        void UpdateLanguageLabel()
+        {
+            if (m_Language != null)
+                m_Language.Text = Loc.IsChinese ? "English" : "中文";
+        }
+
         void ChooseOpenSettings()
         {
             M3Fade.Hide(m_Menu);
@@ -138,7 +156,7 @@ namespace CardboardXR.Stereo
             m_ShownMono = m_Rig.IsMono;
             if (m_View != null)
             {
-                m_View.Text = m_ShownMono ? "Viewer view" : "Phone view";
+                m_View.Text = Loc.T(m_ShownMono ? "Viewer view" : "Phone view");
                 m_View.Icon = m_ShownMono ? "view_agenda" : "smartphone";
             }
         }
@@ -149,7 +167,7 @@ namespace CardboardXR.Stereo
             m_SettingsButton.SetActive(!show);
             M3Fade.Hide(m_Menu);
             m_Rig.enabled = !show;
-            m_Status.text = k_ScanPrompt;
+            m_Status.text = Loc.T(k_ScanPrompt);
         }
 
         async void OnCodeFound(string text)
@@ -159,7 +177,7 @@ namespace CardboardXR.Stereo
 
             m_Resolving = true;
             m_Scanner.enabled = false;
-            m_Status.text = "Reading viewer...";
+            m_Status.text = Loc.T("Reading viewer...");
             Debug.Log($"[Viewer] Scanned: {text}");
 
             var (status, url) = await ViewerUrlResolver.ResolveAsync(text);
@@ -174,18 +192,18 @@ namespace CardboardXR.Stereo
                 PlayerPrefs.Save();
                 m_Rig.Viewer = viewer;
                 SetScanning(false);
-                ShowToast($"Viewer: {viewer.vendor} {viewer.model}");
+                ShowToast(Loc.T("Viewer: {0} {1}", viewer.vendor, viewer.model));
                 Debug.Log($"[Viewer] Switched to {viewer.vendor} {viewer.model} from {url}");
                 return;
             }
 
-            m_Status.text = status == ViewerUrlResolver.Status.ConnectionError
+            m_Status.text = Loc.T(status == ViewerUrlResolver.Status.ConnectionError
                 ? "Couldn't follow the code's link. Check the connection and try again."
-                : "That doesn't look like a Cardboard viewer code. Trying again...";
+                : "That doesn't look like a Cardboard viewer code. Trying again...");
             await Awaitable.WaitForSecondsAsync(k_RetryDelaySeconds);
             if (m_ScanPanel.activeSelf)
             {
-                m_Status.text = k_ScanPrompt;
+                m_Status.text = Loc.T(k_ScanPrompt);
                 m_Scanner.enabled = true;
             }
         }
@@ -196,7 +214,7 @@ namespace CardboardXR.Stereo
             PlayerPrefs.Save();
             m_Rig.Viewer = ViewerParams.CardboardV1;
             SetScanning(false);
-            ShowToast("Viewer: Cardboard v1");
+            ShowToast(Loc.T("Viewer: Cardboard v1"));
         }
 
         void ShowToast(string message)
@@ -236,16 +254,20 @@ namespace CardboardXR.Stereo
             // world-space panel can't be reached.
             var corner = Frame("Corner", root, new Vector2(1f, 1f), new Vector2(-12f, -12f), new Vector2(40f, 40f));
             m_SettingsButton = M3.IconButton("Settings", corner, "settings", M3Button.Variant.Tonal, Vector2.zero, ToggleMenu, 40f).gameObject;
-            var menuFrame = Frame("Menu Frame", root, new Vector2(1f, 1f), new Vector2(-12f, -60f), new Vector2(200f, 188f));
-            var menu = M3.Surface("Menu", menuFrame, Vector2.zero, new Vector2(200f, 188f), M3Theme.SurfaceContainer, M3Theme.k_ShapeSmall);
-            M3.Button("Set viewer", menu.rectTransform, "Set viewer", M3Button.Variant.Text, new Vector2(0f, 60f), ChooseSetViewer,
+            var menuFrame = Frame("Menu Frame", root, new Vector2(1f, 1f), new Vector2(-12f, -60f), new Vector2(200f, 248f));
+            var menu = M3.Surface("Menu", menuFrame, Vector2.zero, new Vector2(200f, 248f), M3Theme.SurfaceContainer, M3Theme.k_ShapeSmall);
+            M3.Button("Set viewer", menu.rectTransform, "Set viewer", M3Button.Variant.Text, new Vector2(0f, 90f), ChooseSetViewer,
                 "qr_code_scanner", 184f);
-            m_View = M3.Button("View", menu.rectTransform, "Phone view", M3Button.Variant.Text, new Vector2(0f, 0f), ToggleView,
+            m_View = M3.Button("View", menu.rectTransform, "Phone view", M3Button.Variant.Text, new Vector2(0f, 30f), ToggleView,
                 "smartphone", 184f);
             // The settings panel is summoned by looking at a palm and pinching; this is for when there's
             // no hand to do it with.
-            M3.Button("Open settings", menu.rectTransform, "Open settings", M3Button.Variant.Text, new Vector2(0f, -60f),
+            M3.Button("Open settings", menu.rectTransform, "Open settings", M3Button.Variant.Text, new Vector2(0f, -30f),
                 ChooseOpenSettings, "settings", 184f);
+            // 中英切换：菜单最后一项，标签写着点下去会变成哪种语言。
+            m_Language = M3.Button("Language", menu.rectTransform, "Language", M3Button.Variant.Text, new Vector2(0f, -90f),
+                ToggleLanguage, "translate", 184f);
+            UpdateLanguageLabel();
             m_Menu = menuFrame.gameObject;
             m_Menu.AddComponent<M3Fade>();
             m_Menu.SetActive(false);
