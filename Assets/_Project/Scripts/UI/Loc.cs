@@ -351,7 +351,7 @@ namespace CardboardXR.UI
             if (!IsChinese)
                 return;
             var watcher = new GameObject("Loc Watcher");
-            Object.DontDestroyOnLoad(watcher);
+            UnityEngine.Object.DontDestroyOnLoad(watcher);
             watcher.AddComponent<LocWatcher>();
             Apply();
         }
