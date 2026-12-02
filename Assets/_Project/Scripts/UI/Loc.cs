@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Text.RegularExpressions;
 using TMPro;
 using UnityEngine;
 
@@ -99,6 +100,32 @@ namespace CardboardXR.UI
             { "Portal", "传送门" },
             { "Video", "视频" },
             { "Sandbox", "沙盒" },
+            // 大厅与提示（补全）
+            { "Starting tracking… move the phone a little.", "正在开始追踪…轻轻移动手机。" },
+            { "No surfaces yet. Look down at the floor.", "还没识别到平面，低头看看地板。" },
+            { "A quiet room to start from", "从一个安静的房间开始" },
+            { "Room Scan", "房间扫描" },
+            { "Scan Room", "扫描房间" },
+            // 击球
+            { "Play again", "再来一局" },
+            { "Quit round", "退出本局" },
+            { "Scanning…", "扫描中…" },
+            { "Face the way you want to play, then press Start.\n", "面向想游玩的方向，然后按开始。\n" },
+            { "Orbs fly toward you: hit them with your hand as they reach the rings.\n", "光球会朝你飞来：到达圆环时用手击打。\n" },
+            // 传送门
+            { "Walk through the doorway.\nUnplug the phone first if it's on a cable.", "走过门洞。\n如果手机插着线，先拔掉。" },
+            { "You're through. Look back: your room is behind the door.\nWalk back through to return.", "你已经穿过来了。回头看看：你的房间就在门后。\n再穿过一次就能回去。" },
+            // 绘画
+            { "Sure?", "确定吗？" },
+            { "3 strokes. Pinch in the air to paint; look here and pinch to choose.", "已画 3 笔。在空中捏合作画；看向这里捏合选择。" },
+            { "Brush Tip", "笔尖" },
+            // 捏合教学
+            { "Get ready\nOpen or pinch when asked", "准备\n按提示张开手掌或捏合" },
+            { "Pinch study\nHold one hand up in front of the camera", "捏合测试\n把一只手举到相机前" },
+            { "(palm toward the camera)", "（掌心朝向相机）" },
+            { "(hand turned sideways)", "（手掌侧对相机）" },
+            // 视频
+            { "Couldn't play: {message}", "无法播放：{message}" },
             // 通用
             { "Close", "关闭" },
             { "Back", "返回" },
@@ -137,6 +164,85 @@ namespace CardboardXR.UI
         {
             var format = T(english);
             return args == null || args.Length == 0 ? format : string.Format(format, args);
+        }
+
+
+        // 带数字的动态文案（得分、连击、页码、观看器名）：字典命中不了，用正则改；
+        // 每条都带反方向的规则，切回英文时能原样还原。
+        static readonly DynamicText[] s_Dynamic =
+        {
+            new DynamicText(@"^Score (\d+)\s+\(best (\d+)\)$", "得分 {0}（最佳 {1}）"),
+            new DynamicText(@"^Best score (\d+)$", "最佳得分 {0}"),
+            new DynamicText(@"^Combo (\d+)$", "连击 {0}"),
+            new DynamicText(@"^Accuracy (\d+)%\s+Best combo (\d+)$", "准确率 {0}%  最佳连击 {1}"),
+            new DynamicText(@"^Page (\d+)$", "第 {0} 页"),
+            new DynamicText(@"^Viewer: (.+)$", "观看器：{0}"),
+        };
+
+        sealed class DynamicText
+        {
+            readonly Regex m_En;
+            readonly Regex m_Zh;
+            readonly string m_ZhFormat;
+            readonly string m_EnFormat;
+
+            public DynamicText(string enPattern, string zhFormat)
+            {
+                m_En = new Regex(enPattern);
+                m_ZhFormat = zhFormat;
+                m_EnFormat = ToFormat(enPattern);
+                m_Zh = new Regex(ToPattern(zhFormat));
+            }
+
+            // "得分 {0}（最佳 {1}）" → ^得分 (.+)（最佳 (.+)）$
+            static string ToPattern(string format) =>
+                "^" + Regex.Replace(Regex.Escape(format).Replace("\\{0\\}", "(.+)"), @"\\\{(\d+)\\\}", "(.+)") + "$";
+
+            // "^Score (\d+)\s+\(best (\d+)\)$" → "Score {0} \s+ {1}"
+            static string ToFormat(string pattern)
+            {
+                var body = pattern.TrimStart('^').TrimEnd('$');
+                var index = 0;
+                return Regex.Replace(body, @"\\(.*?\\)", _ => "{" + index++ + "}");
+            }
+
+            public string ToChinese(string value)
+            {
+                var m = m_En.Match(value);
+                return m.Success ? Fill(m, m_ZhFormat) : value;
+            }
+
+            public string ToEnglish(string value)
+            {
+                var m = m_Zh.Match(value);
+                return m.Success ? Fill(m, m_EnFormat) : value;
+            }
+
+            static string Fill(Match m, string format)
+            {
+                var args = new object[m.Groups.Count - 1];
+                for (var i = 1; i < m.Groups.Count; i++)
+                    args[i - 1] = m.Groups[i].Value;
+                try
+                {
+                    return string.Format(format, args);
+                }
+                catch (FormatException)
+                {
+                    return m.Value;
+                }
+            }
+        }
+
+        static string TranslateDynamic(string value, bool toChinese)
+        {
+            foreach (var rule in s_Dynamic)
+            {
+                var translated = toChinese ? rule.ToChinese(value) : rule.ToEnglish(value);
+                if (translated != value)
+                    return translated;
+            }
+            return value;
         }
 
         // 测量用：不管当前是哪种语言，都给出中文写法，用来算按钮宽度。
@@ -183,10 +289,22 @@ namespace CardboardXR.UI
                 {
                     if (s_En2Zh.TryGetValue(value, out var zh))
                         text.text = zh;
+                    else
+                    {
+                        var dynamic = TranslateDynamic(value, true);
+                        if (dynamic != value)
+                            text.text = dynamic;
+                    }
                 }
                 else if (s_Zh2En.TryGetValue(value, out var en))
                 {
                     text.text = en;
+                }
+                else
+                {
+                    var dynamic = TranslateDynamic(value, false);
+                    if (dynamic != value)
+                        text.text = dynamic;
                 }
             }
         }

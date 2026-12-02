@@ -29,7 +29,7 @@ jobs:
           # 从 ProjectSettings/ProjectVersion.txt 读版本；镜像缺这个版本时改成本地能用的 6000.x
           unityVersion: auto
           targetPlatform: Android
-          buildMethod: ProjectBootstrap.StereoBuilder.BuildAndroid
+          buildMethod: ProjectBootstrap.CiBuild.Android
           allowDirtyBuild: true
 
       - uses: actions/upload-artifact@v4
