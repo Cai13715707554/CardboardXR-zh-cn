@@ -3,7 +3,7 @@ name: Build Screen Mirror APK
 on:
   workflow_dispatch:
   push:
-    tags: ['v*']
+    branches: [feature/screen-mirror]
 
 jobs:
   build:
