@@ -1,3 +1,7 @@
+#if UNITY_EDITOR_OSX
+// iOS 构建工具链只在 macOS 上存在（iOS Build Support 是 macOS 专属模块）。
+// 在 Windows/Linux 上编译这份文件会因找不到 UnityEditor.iOS 命名空间报 CS0234，
+// 所以只在 macOS 编辑器里参与编译：Android/iOS 的 CI 构建都不受影响。
 using System.IO;
 using UnityEditor;
 using UnityEditor.Build;
@@ -42,3 +46,4 @@ namespace ProjectBootstrap
         }
     }
 }
+#endif
